@@ -68,3 +68,29 @@
       Error in `lapply()`:
       ! Unknown column type specification: "z"
 
+# .cols errors for non-list input
+
+    Code
+      cols(.cols = "not a list")
+    Condition
+      Error in `cols()`:
+      ! `.cols` must be a list of formulas, not the string "not a list".
+
+# .cols errors for non-formula elements
+
+    Code
+      cols(.cols = list("not a formula"))
+    Condition
+      Error in `cols()`:
+      ! `.cols` elements must be formulas like `starts_with("x") ~ col_character()`.
+      x Element 1 is the string "not a formula".
+
+# .cols errors for invalid RHS
+
+    Code
+      cols(.cols = list(starts_with("x") ~ "invalid"))
+    Condition
+      Error in `cols()`:
+      ! Right-hand side of formula must be a column type specification.
+      x Element 1 has invalid RHS: `"invalid"`.
+

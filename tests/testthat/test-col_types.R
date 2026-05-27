@@ -77,3 +77,95 @@ test_that("as.col_spec() errors for unhandled input type", {
 test_that("as.col_spec() errors for unrecognized single-letter spec", {
   expect_snapshot(vroom(I("whatever"), col_types = "dz"), error = TRUE)
 })
+
+# Tests for .cols pattern-based column type specification
+test_that(".cols with tidyselect patterns works", {
+  data <- vroom(I("abc_1,abc_2,def_1,def_2\n1,2,3,4"), col_types = cols(
+    .cols = list(
+      starts_with("abc") ~ col_character(),
+      starts_with("def") ~ col_integer()
+    )
+  ))
+  expect_type(data$abc_1, "character")
+  expect_type(data$abc_2, "character")
+  expect_type(data$def_1, "integer")
+  expect_type(data$def_2, "integer")
+})
+
+test_that("explicit column types override .cols patterns", {
+  data <- vroom(I("abc_1,abc_2\n1,2"), col_types = cols(
+    abc_1 = col_integer(),
+    .cols = list(starts_with("abc") ~ col_character())
+  ))
+  expect_type(data$abc_1, "integer") # Explicit wins
+  expect_type(data$abc_2, "character") # Pattern applies
+})
+
+test_that("later .cols patterns override earlier ones", {
+  data <- vroom(I("abc_date,abc_num\n2024-01-01,123"), col_types = cols(
+    .cols = list(
+      starts_with("abc") ~ col_character(),
+      ends_with("_date") ~ col_date()
+    )
+  ))
+  expect_s3_class(data$abc_date, "Date") # Later pattern wins
+  expect_type(data$abc_num, "character")
+})
+
+test_that(".cols warns for unmatched patterns", {
+  expect_warning(
+    vroom(I("x,y\n1,2"), col_types = cols(
+      .cols = list(starts_with("nonexistent") ~ col_character())
+    )),
+    "did not match"
+  )
+})
+
+test_that(".cols works with .default", {
+  data <- vroom(I("abc_1,def_1,xyz_1\n1,2,3"), col_types = cols(
+    .cols = list(starts_with("abc") ~ col_character()),
+    .default = col_integer()
+  ))
+  expect_type(data$abc_1, "character")
+  expect_type(data$def_1, "integer")
+  expect_type(data$xyz_1, "integer")
+})
+
+test_that(".cols works with matches()", {
+  data <- vroom(I("x1,x2,y1,y2\na,b,c,d"), col_types = cols(
+    .cols = list(matches("^x") ~ col_factor(levels = c("a", "b")))
+  ))
+  expect_s3_class(data$x1, "factor")
+  expect_s3_class(data$x2, "factor")
+  expect_type(data$y1, "character")
+})
+
+test_that(".cols works with contains()", {
+  data <- vroom(I("abc_id,def_id,ghi\n1,2,3"), col_types = cols(
+    .cols = list(contains("_id") ~ col_character())
+  ))
+  expect_type(data$abc_id, "character")
+  expect_type(data$def_id, "character")
+  expect_type(data$ghi, "double")
+})
+
+test_that(".cols errors for non-list input", {
+  expect_snapshot(
+    cols(.cols = "not a list"),
+    error = TRUE
+  )
+})
+
+test_that(".cols errors for non-formula elements", {
+  expect_snapshot(
+    cols(.cols = list("not a formula")),
+    error = TRUE
+  )
+})
+
+test_that(".cols errors for invalid RHS", {
+  expect_snapshot(
+    cols(.cols = list(starts_with("x") ~ "invalid")),
+    error = TRUE
+  )
+})
